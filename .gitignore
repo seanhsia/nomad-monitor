@@ -1,0 +1,40 @@
+# --- Secrets / local env ---------------------------------------------------
+.env
+.env.*
+*.local
+secrets/
+
+# --- Local Compose overrides ----------------------------------------------
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# --- Runtime data (if bind-mounted locally instead of named volumes) -------
+# The stack uses named volumes by default, but ignore these in case anyone
+# bind-mounts the services' data dirs into the repo.
+data/
+**/data/
+prometheus-data/
+grafana-data/
+consul/data/
+nomad/data/
+*.db
+*.wal
+
+# --- Logs ------------------------------------------------------------------
+*.log
+logs/
+
+# --- Editor / IDE ----------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Claude Code -----------------------------------------------------------
+.claude/
+
+# --- OS junk ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini

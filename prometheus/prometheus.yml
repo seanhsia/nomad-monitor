@@ -1,0 +1,58 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # --- Prometheus self-monitoring -----------------------------------------
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # --- Nomad agent metrics (server + client) ------------------------------
+  # Nomad exposes Prometheus metrics on its HTTP API.
+  - job_name: nomad
+    metrics_path: /v1/metrics
+    params:
+      format: ["prometheus"]
+    static_configs:
+      - targets: ["nomad:4646"]
+
+  # --- Consul agent metrics -----------------------------------------------
+  - job_name: consul
+    metrics_path: /v1/agent/metrics
+    params:
+      format: ["prometheus"]
+    static_configs:
+      - targets: ["consul:8500"]
+
+  # --- Everything else discovered via Consul service discovery ------------
+  # Any service registered in Consul with the `metrics` (or `prometheus`) tag
+  # is scraped automatically — this covers both Nomad jobs (e.g. example-app)
+  # and the Compose-managed infra registered in consul/services.hcl
+  # (cAdvisor, node-exporter). No host:port is hard-coded here.
+  #
+  # A service can override its metrics path with a `metrics_path=/x` tag.
+  - job_name: consul-services
+    consul_sd_configs:
+      - server: "consul:8500"
+    relabel_configs:
+      # Keep only services tagged for scraping.
+      - source_labels: [__meta_consul_tags]
+        regex: ".*,(metrics|prometheus),.*"
+        action: keep
+      # Allow per-service metrics path override via a `metrics_path=/x` tag.
+      - source_labels: [__meta_consul_tags]
+        regex: ".*,metrics_path=([^,]+),.*"
+        target_label: __metrics_path__
+        replacement: "$1"
+      # Use the Consul service name as the Prometheus `job` label, so e.g.
+      # node-exporter metrics stay queryable as {job="node-exporter"}.
+      - source_labels: [__meta_consul_service]
+        target_label: job
+      # Friendly extra labels.
+      - source_labels: [__meta_consul_service]
+        target_label: service
+      - source_labels: [__meta_consul_node]
+        target_label: node
+      - source_labels: [__meta_consul_dc]
+        target_label: datacenter

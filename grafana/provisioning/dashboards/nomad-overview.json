@@ -1,0 +1,62 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 0,
+  "title": "Nomad Overview",
+  "uid": "nomad-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "15s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Nomad up",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "up{job=\"nomad\"}", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Running allocations",
+      "gridPos": { "h": 8, "w": 18, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "sum(nomad_client_allocations_running)", "refId": "A", "legendFormat": "running" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Client CPU allocated vs total (MHz)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "sum(nomad_client_allocated_cpu)", "refId": "A", "legendFormat": "allocated" },
+        { "expr": "sum(nomad_client_unallocated_cpu)", "refId": "B", "legendFormat": "unallocated" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Client memory allocated vs unallocated (MB)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "sum(nomad_client_allocated_memory)", "refId": "A", "legendFormat": "allocated" },
+        { "expr": "sum(nomad_client_unallocated_memory)", "refId": "B", "legendFormat": "unallocated" }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "text": "Prometheus", "value": "Prometheus" },
+        "hide": 0
+      }
+    ]
+  }
+}

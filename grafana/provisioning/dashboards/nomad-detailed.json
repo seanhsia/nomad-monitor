@@ -1,0 +1,344 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "title": "Nomad Detailed (Server / Scheduling / Allocations)",
+  "uid": "nomad-detailed",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "15s",
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "text": "Prometheus", "value": "Prometheus" },
+        "hide": 0
+      },
+      {
+        "name": "nomad_job",
+        "label": "Nomad job",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "query": "label_values(nomad_client_allocs_cpu_total_percent, exported_job)",
+        "refresh": 2,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Nomad Server / Raft status",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "Nomad server up",
+      "id": 2,
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "max(up{job=\"nomad\"})", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "Raft commit lag (last - applied)",
+      "id": 3,
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 100 }, { "color": "red", "value": 1000 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "max(nomad_raft_lastIndex) - max(nomad_raft_appliedIndex)", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "Raft oldest log age",
+      "id": 4,
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "max(nomad_raft_leader_oldestLogAge)", "refId": "A" } ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Raft index: applied vs last",
+      "id": 5,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "max(nomad_raft_appliedIndex)", "refId": "A", "legendFormat": "applied index" },
+        { "expr": "max(nomad_raft_lastIndex)", "refId": "B", "legendFormat": "last index" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Raft commit time (avg)",
+      "id": 6,
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [
+        { "expr": "rate(nomad_raft_commitTime_sum[$__rate_interval]) / rate(nomad_raft_commitTime_count[$__rate_interval])", "refId": "A", "legendFormat": "commit time" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Raft thread saturation (0-1)",
+      "id": 7,
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "max": 1 } },
+      "targets": [
+        { "expr": "max(nomad_raft_thread_main_saturation)", "refId": "A", "legendFormat": "main thread" },
+        { "expr": "max(nomad_raft_thread_fsm_saturation)", "refId": "B", "legendFormat": "fsm thread" }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "Scheduling / Allocation status",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 },
+      "id": 10,
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "Running allocations",
+      "id": 11,
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 10 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } } },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "sum(nomad_client_allocations_running)", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "Pending allocations",
+      "id": 12,
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 10 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 1 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "sum(nomad_client_allocations_pending)", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "Blocked allocations",
+      "id": 13,
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 10 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "sum(nomad_client_allocations_blocked)", "refId": "A" } ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Allocations by state",
+      "id": 14,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 10 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "custom": { "stacking": { "mode": "normal" }, "fillOpacity": 30 } } },
+      "targets": [
+        { "expr": "sum(nomad_client_allocations_running)", "refId": "A", "legendFormat": "running" },
+        { "expr": "sum(nomad_client_allocations_pending)", "refId": "B", "legendFormat": "pending" },
+        { "expr": "sum(nomad_client_allocations_blocked)", "refId": "C", "legendFormat": "blocked" },
+        { "expr": "sum(nomad_client_allocations_migrating)", "refId": "D", "legendFormat": "migrating" },
+        { "expr": "sum(nomad_client_allocations_terminal)", "refId": "E", "legendFormat": "terminal" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Blocked evaluations",
+      "id": 15,
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "max(nomad_nomad_blocked_evals_total_blocked)", "refId": "A", "legendFormat": "blocked evals" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Eval broker & plan queue",
+      "id": 16,
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "max(nomad_nomad_broker_total_ready)", "refId": "A", "legendFormat": "evals ready" },
+        { "expr": "max(nomad_nomad_broker_total_unacked)", "refId": "B", "legendFormat": "evals unacked" },
+        { "expr": "max(nomad_nomad_plan_queue_depth)", "refId": "C", "legendFormat": "plan queue depth" }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "Allocation resources — OOM / CPU throttling / CPU & memory usage",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 18 },
+      "id": 20,
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "OOM kills by Nomad job (selected range)",
+      "id": 21,
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "round(sum by (container_label_com_hashicorp_nomad_job_name) (increase(container_oom_events_total{container_label_com_hashicorp_nomad_job_name=~\"$nomad_job\", container_label_com_hashicorp_nomad_job_name!=\"\"}[$__range])))", "refId": "A", "legendFormat": "{{container_label_com_hashicorp_nomad_job_name}}" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "CPU throttled periods /s",
+      "id": 22,
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 0.001 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "sum(rate(nomad_client_allocs_cpu_throttled_periods{exported_job=~\"$nomad_job\"}[$__rate_interval]))", "refId": "A" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "CPU used (MHz)",
+      "id": 23,
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "sum(nomad_client_allocs_cpu_total_ticks{exported_job=~\"$nomad_job\"})", "refId": "A" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Memory usage % of limit",
+      "id": 24,
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 95 } ] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "100 * sum(nomad_client_allocs_memory_usage{exported_job=~\"$nomad_job\"}) / sum(nomad_client_allocs_memory_allocated{exported_job=~\"$nomad_job\"})", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "OOM kills — host total + per-task (cAdvisor, best-effort)",
+      "id": 25,
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "spanNulls": true } } },
+      "targets": [
+        { "expr": "sum(increase(node_vmstat_oom_kill{job=\"node-exporter\"}[$__rate_interval]))", "refId": "A", "legendFormat": "host total (reliable)" },
+        { "expr": "sum by (container_label_com_hashicorp_nomad_task_name) (increase(container_oom_events_total{container_label_com_hashicorp_nomad_job_name=~\"$nomad_job\", container_label_com_hashicorp_nomad_job_name!=\"\"}[$__rate_interval]))", "refId": "B", "legendFormat": "{{container_label_com_hashicorp_nomad_task_name}} (per-task)" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU used vs allocated (MHz) by task",
+      "id": 26,
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "nomad_client_allocs_cpu_total_ticks{exported_job=~\"$nomad_job\"}", "refId": "A", "legendFormat": "{{exported_job}}/{{task}} used" },
+        { "expr": "nomad_client_allocs_cpu_allocated{exported_job=~\"$nomad_job\"}", "refId": "B", "legendFormat": "{{exported_job}}/{{task}} allocated" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU usage % of allocated by task",
+      "id": 27,
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "percent" } },
+      "targets": [
+        { "expr": "100 * nomad_client_allocs_cpu_total_ticks{exported_job=~\"$nomad_job\"} / nomad_client_allocs_cpu_allocated{exported_job=~\"$nomad_job\"}", "refId": "A", "legendFormat": "{{exported_job}}/{{task}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU throttled periods by task",
+      "id": 28,
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "nomad_client_allocs_cpu_throttled_periods{exported_job=~\"$nomad_job\"}", "refId": "A", "legendFormat": "{{exported_job}}/{{task}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU throttled time by task",
+      "id": 29,
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [
+        { "expr": "nomad_client_allocs_cpu_throttled_time{exported_job=~\"$nomad_job\"} / 1e6", "refId": "A", "legendFormat": "{{exported_job}}/{{task}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory usage vs limit by task",
+      "id": 30,
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "bytes" } },
+      "targets": [
+        { "expr": "nomad_client_allocs_memory_usage{exported_job=~\"$nomad_job\"}", "refId": "A", "legendFormat": "{{exported_job}}/{{task}} usage" },
+        { "expr": "nomad_client_allocs_memory_allocated{exported_job=~\"$nomad_job\"}", "refId": "B", "legendFormat": "{{exported_job}}/{{task}} limit" }
+      ]
+    }
+  ]
+}
