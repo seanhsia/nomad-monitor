@@ -35,9 +35,37 @@ services:
     networks:
       - monitoring
 
+  # One-shot bootstrapper: waits for Nomad, then submits every job in ./jobs
+  # (top level only — jobs/examples/ holds manual demos). Runs once and exits.
+  nomad-bootstrap:
+    image: hashicorp/nomad:1.9
+    container_name: nomad-bootstrap
+    depends_on:
+      - nomad
+    restart: "no"
+    environment:
+      # Docker DNS resolves `nomad` to the agent's container IP (its eth0 bind).
+      - NOMAD_ADDR=http://nomad:4646
+    volumes:
+      - ./jobs:/jobs:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        echo "Waiting for Nomad API...";
+        until nomad status >/dev/null 2>&1; do sleep 2; done;
+        echo "Nomad is ready. Submitting jobs from /jobs ...";
+        for f in /jobs/*.nomad.hcl; do
+          echo "==> nomad job run $$f";
+          nomad job run -detach "$$f" || echo "WARN: failed to submit $$f";
+        done;
+        echo "Bootstrap complete.";
+    networks:
+      - monitoring
+
   # NOTE: cAdvisor and node-exporter are NOT Compose services — they run as
-  # Nomad system jobs (jobs/cadvisor.nomad.hcl, jobs/node-exporter.nomad.hcl)
-  # and register themselves in Consul for Prometheus to discover.
+  # Nomad system jobs (jobs/cadvisor.nomad.hcl, jobs/node-exporter.nomad.hcl),
+  # submitted by nomad-bootstrap, and register themselves in Consul.
 
   prometheus:
     image: prom/prometheus:v3.1.0

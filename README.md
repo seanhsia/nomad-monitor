@@ -71,21 +71,20 @@ To see the OOM panels light up, deploy the bundled stress job (32 MB limit,
 allocates 256 MB):
 
 ```bash
-nomad job run jobs/oom-test.nomad.hcl
+export NOMAD_ADDR=http://localhost:4646
+nomad job run jobs/examples/oom-test.nomad.hcl
 nomad job stop -purge oom-test
 ```
 
 ## Quick start
 
 ```bash
-# 1. Start the core stack (Consul, Nomad, Prometheus, Grafana)
 docker compose up -d
-
-# 2. Deploy the exporter system jobs (they self-register in Consul)
-export NOMAD_ADDR=http://localhost:4646
-nomad job run jobs/node-exporter.nomad.hcl
-nomad job run jobs/cadvisor.nomad.hcl
 ```
+
+That's it. The `nomad-bootstrap` one-shot container waits for Nomad, then
+submits every job in `jobs/*.nomad.hcl` (currently `node-exporter` and
+`cadvisor`), which self-register in Consul. It runs once and exits `0`.
 
 Wait ~30s, then:
 - Grafana → http://localhost:3000 (admin / admin)
@@ -93,10 +92,15 @@ Wait ~30s, then:
   all `up`) → http://localhost:9090/targets
 - Consul services → http://localhost:8500/ui/dc1/services
 
-> No local Nomad CLI? Pipe a job into the container. Nomad binds to its
-> container IP (not 127.0.0.1), so point the CLI at it:
+> Jobs in `jobs/examples/` (e.g. `oom-test`) are **not** auto-applied — they're
+> manual demos. Drop any new `*.nomad.hcl` into `jobs/` and it gets submitted on
+> the next `docker compose up`. To re-run the bootstrap without restarting the
+> stack: `docker compose up nomad-bootstrap`.
+>
+> No local Nomad CLI? Nomad binds to its container IP (not 127.0.0.1), so pipe a
+> job in and point the CLI at it:
 > ```bash
-> docker exec -i nomad sh -c 'NOMAD_ADDR=http://$(hostname -i):4646 nomad job run -' < jobs/node-exporter.nomad.hcl
+> docker exec -i nomad sh -c 'NOMAD_ADDR=http://$(hostname -i):4646 nomad job run -' < jobs/examples/oom-test.nomad.hcl
 > ```
 > Or just use the Nomad UI at http://localhost:4646.
 
